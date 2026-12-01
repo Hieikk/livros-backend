@@ -1,0 +1,11 @@
+require('dotenv').config();
+const express=require('express'),cors=require('cors'),mongoose=require('mongoose'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken');
+const app=express();app.use(cors());app.use(express.json());
+const User=mongoose.model('User',{email:{type:String,unique:true},senha:String});
+const Book=mongoose.model('Book',{nome:String,descricao:String,preco:Number,categoria:String,imagem:String});
+const auth=(q,s,n)=>{try{jwt.verify((q.headers.authorization||'').replace('Bearer ',''),process.env.JWT_SECRET);n()}catch{s.status(401).json({erro:'Não autorizado'})}};
+app.post('/register',async(q,s)=>{try{await User.create({email:q.body.email,senha:await bcrypt.hash(q.body.senha,10)});s.json({ok:1})}catch{s.status(400).json({erro:'Email já existe'})}});
+app.post('/login',async(q,s)=>{const u=await User.findOne({email:q.body.email});if(!u||!await bcrypt.compare(q.body.senha,u.senha))return s.status(401).json({erro:'Login inválido'});s.json({token:jwt.sign({id:u._id},process.env.JWT_SECRET)})});
+app.get('/books',async(q,s)=>s.json(await Book.find().sort({_id:-1})));
+app.post('/books',auth,async(q,s)=>s.json(await Book.create(q.body)));
+mongoose.connect(process.env.MONGO_URI).then(()=>app.listen(process.env.PORT||3000,()=>console.log('ok')));
